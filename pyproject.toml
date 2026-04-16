@@ -1,5 +1,5 @@
 [project]
-name = "gitspy"
+name = "gitspy-cli"
 version = "0.1.0"
 description = "AI-powered supply-chain security scanner for GitHub repositories"
 requires-python = ">=3.11"

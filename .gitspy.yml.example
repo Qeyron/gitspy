@@ -1,0 +1,35 @@
+modules:
+  secrets: true
+  sca: true
+  patterns: true
+  repo_health: true
+
+secrets:
+  depth: 500
+  entropy_threshold: 4.5
+  ignore_paths:
+    - "**/*_test.go"
+    - "**/test_*.py"
+    - "**/fixtures/**"
+  custom_rules: []
+
+sca:
+  nvd_api_key: ""
+  ignore_cves: []
+  severity_threshold: "medium"
+
+patterns:
+  languages:
+    - python
+    - javascript
+    - typescript
+  ignore_paths: []
+
+ai:
+  provider: "none"
+  model: ""
+  api_key_env: "OPENAI_API_KEY"
+
+report:
+  format: "console"
+  output: ""

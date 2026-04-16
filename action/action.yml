@@ -1,0 +1,50 @@
+name: "GitSpy Security Scan"
+description: "AI-powered supply-chain security scanner"
+branding:
+  icon: "shield"
+  color: "red"
+
+inputs:
+  repository:
+    description: "Repository to scan (default: current)"
+    required: false
+    default: "${{ github.repository }}"
+  modules:
+    description: "Comma-separated modules to run"
+    required: false
+    default: "secrets,sca,patterns,repo_health"
+  ai_provider:
+    description: "AI provider (none/openai/anthropic/ollama)"
+    required: false
+    default: "none"
+  fail_on:
+    description: "Minimum severity to fail the check (critical/high/medium/low)"
+    required: false
+    default: "critical"
+  sarif_output:
+    description: "Path for SARIF output"
+    required: false
+    default: "gitspy-results.sarif"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install GitSpy
+      shell: bash
+      run: pip install gitspy
+
+    - name: Run scan
+      shell: bash
+      run: |
+        gitspy scan . \
+          --modules ${{ inputs.modules }} \
+          --ai ${{ inputs.ai_provider }} \
+          --format sarif \
+          --output ${{ inputs.sarif_output }} \
+          --fail-on ${{ inputs.fail_on }}
+
+    - name: Upload SARIF
+      if: always()
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif_output }}

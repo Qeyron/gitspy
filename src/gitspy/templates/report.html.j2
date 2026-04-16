@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitSpy Report - {{ result.repo.owner }}/{{ result.repo.name }}</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700;800&family=Orbitron:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#030a06;--surface:#0a1a0f;--surface2:#0d2214;--border:#0f3d1e;--border-glow:#00ff4133;
+  --text:#b8f0c8;--text-bright:#e0ffe8;--text-muted:#4a7a58;--text-dim:#2a5a38;
+  --neon:#00ff41;--neon-dim:#00cc33;--neon-glow:#00ff4155;--neon-bright:#44ff77;
+  --critical:#ff0040;--critical-glow:#ff004033;--high:#ff6600;--high-glow:#ff660033;
+  --medium:#ffaa00;--medium-glow:#ffaa0033;--low:#00aaff;--low-glow:#00aaff33;
+  --info:#4a7a58;
+  --font:'Rajdhani','Segoe UI',sans-serif;--mono:'JetBrains Mono','Fira Code',monospace;--display:'Orbitron',sans-serif;
+}
+@keyframes scanline{0%{transform:translateY(-100%)}100%{transform:translateY(100vh)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+@keyframes glitch{0%{text-shadow:2px 0 #ff0040,-2px 0 #00ff41}25%{text-shadow:-2px 0 #ff0040,2px 0 #00ff41}50%{text-shadow:0 0 #ff0040,0 0 #00ff41}75%{text-shadow:1px 0 #ff0040,-1px 0 #00ff41}100%{text-shadow:-1px 0 #ff0040,1px 0 #00ff41}}
+@keyframes borderPulse{0%,100%{border-color:var(--border)}50%{border-color:var(--neon-dim)}}
+@keyframes typeIn{from{width:0}to{width:100%}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes fillBar{from{width:0}to{width:var(--fill-width)}}
+body{
+  background:var(--bg);color:var(--text);font-family:var(--font);line-height:1.6;
+  padding:1.5rem;max-width:1400px;margin:0 auto;position:relative;overflow-x:hidden;
+  background-image:
+    radial-gradient(ellipse at 20% 50%,#00ff4108 0%,transparent 50%),
+    radial-gradient(ellipse at 80% 20%,#00ff4105 0%,transparent 50%),
+    linear-gradient(180deg,#030a06 0%,#051208 50%,#030a06 100%);
+}
+body::before{
+  content:'';position:fixed;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--neon),transparent);
+  animation:scanline 8s linear infinite;opacity:0.15;z-index:1000;pointer-events:none;
+}
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,#00ff4103 2px,#00ff4103 4px);
+}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--neon-dim)}
+a{color:var(--neon);text-decoration:none}
+a:hover{text-shadow:0 0 8px var(--neon-glow)}
+
+.header{
+  text-align:center;margin-bottom:2rem;padding:2.5rem 2rem;
+  background:linear-gradient(135deg,var(--surface) 0%,var(--surface2) 100%);
+  border:1px solid var(--border);border-radius:2px;position:relative;
+  box-shadow:0 0 30px #00ff4108,inset 0 1px 0 #00ff4115;
+}
+.header::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--neon),transparent);
+}
+.header::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--neon-dim),transparent);opacity:0.5;
+}
+.header h1{
+  font-family:var(--display);font-size:1.6rem;font-weight:800;
+  text-transform:uppercase;letter-spacing:0.3em;color:var(--neon);
+  text-shadow:0 0 20px var(--neon-glow),0 0 40px #00ff4122;margin-bottom:0.3rem;
+}
+.header .repo-name{
+  font-family:var(--mono);font-size:1.1rem;color:var(--text-muted);
+  letter-spacing:0.05em;
+}
+.header .repo-name::before{content:'> ';color:var(--neon-dim);animation:blink 1s step-end infinite}
+
+.score-section{display:flex;align-items:center;justify-content:center;gap:3rem;margin:2rem 0 1rem}
+.score-ring{position:relative;width:140px;height:140px}
+.score-ring svg{transform:rotate(-90deg);filter:drop-shadow(0 0 10px var(--neon-glow))}
+.score-ring .ring-bg{fill:none;stroke:var(--border);stroke-width:6}
+.score-ring .ring-fill{fill:none;stroke-width:6;stroke-linecap:round;transition:stroke-dasharray 2s ease}
+.score-ring .score-text{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-family:var(--display);font-size:2.5rem;font-weight:900;color:var(--text-bright);
+}
+.score-ring .score-label{
+  position:absolute;top:72%;left:50%;transform:translateX(-50%);
+  font-family:var(--mono);font-size:0.65rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.2em;
+}
+
+.grade-badge{
+  font-family:var(--display);font-size:3.5rem;font-weight:900;
+  padding:0.3rem 1.5rem;line-height:1;position:relative;
+  border:2px solid;letter-spacing:0.1em;
+}
+.grade-badge::before{
+  content:'GRADE';position:absolute;top:-0.6rem;left:50%;transform:translateX(-50%);
+  font-size:0.55rem;letter-spacing:0.3em;color:var(--text-muted);background:var(--surface);padding:0 0.5rem;
+}
+.grade-a-plus,.grade-a{color:var(--neon);border-color:var(--neon);box-shadow:0 0 20px var(--neon-glow),inset 0 0 20px #00ff4111}
+.grade-b{color:var(--low);border-color:var(--low);box-shadow:0 0 20px var(--low-glow)}
+.grade-c{color:var(--medium);border-color:var(--medium);box-shadow:0 0 20px var(--medium-glow)}
+.grade-d{color:var(--high);border-color:var(--high);box-shadow:0 0 20px var(--high-glow)}
+.grade-f{color:var(--critical);border-color:var(--critical);box-shadow:0 0 20px var(--critical-glow);animation:borderPulse 2s ease infinite}
+
+.score-bar{width:100%;max-width:500px;height:6px;background:var(--border);margin:0 auto;position:relative;overflow:hidden}
+.score-bar::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent,transparent 4px,#00000033 4px,#00000033 5px)}
+.score-bar-fill{height:100%;transition:width 2s ease;position:relative}
+.score-bar-fill::after{
+  content:'';position:absolute;right:0;top:-2px;bottom:-2px;width:4px;
+  background:var(--text-bright);box-shadow:0 0 8px currentColor;
+}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin:2rem 0}
+.stat-card{
+  background:var(--surface);border:1px solid var(--border);padding:1.2rem 1rem;
+  text-align:center;position:relative;overflow:hidden;transition:all 0.3s;
+}
+.stat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  transition:background 0.3s;
+}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 4px 20px #00000066}
+.stat-card .number{font-family:var(--display);font-size:2.2rem;font-weight:800;letter-spacing:0.05em}
+.stat-card .label{
+  font-family:var(--mono);font-size:0.7rem;color:var(--text-muted);
+  text-transform:uppercase;letter-spacing:0.15em;margin-top:0.2rem;
+}
+.stat-card.critical .number{color:var(--critical);text-shadow:0 0 15px var(--critical-glow)}
+.stat-card.critical::before{background:var(--critical)}
+.stat-card.critical{border-color:#ff004033}
+.stat-card.high .number{color:var(--high);text-shadow:0 0 15px var(--high-glow)}
+.stat-card.high::before{background:var(--high)}
+.stat-card.high{border-color:#ff660033}
+.stat-card.medium .number{color:var(--medium);text-shadow:0 0 15px var(--medium-glow)}
+.stat-card.medium::before{background:var(--medium)}
+.stat-card.medium{border-color:#ffaa0033}
+.stat-card.low .number{color:var(--low);text-shadow:0 0 15px var(--low-glow)}
+.stat-card.low::before{background:var(--low)}
+.stat-card.low{border-color:#00aaff33}
+
+.section{margin:2.5rem 0}
+.section h2{
+  font-family:var(--display);font-size:0.95rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:0.25em;color:var(--neon);
+  margin-bottom:1rem;padding-bottom:0.5rem;
+  border-bottom:1px solid var(--border);position:relative;
+}
+.section h2::after{
+  content:'';position:absolute;bottom:-1px;left:0;width:60px;height:1px;background:var(--neon);
+  box-shadow:0 0 8px var(--neon-glow);
+}
+
+table{
+  width:100%;border-collapse:collapse;background:var(--surface);
+  border:1px solid var(--border);
+}
+th{
+  background:#060f09;text-align:left;padding:0.6rem 1rem;
+  font-family:var(--mono);font-weight:600;color:var(--text-muted);
+  font-size:0.7rem;text-transform:uppercase;letter-spacing:0.15em;
+  border-bottom:1px solid var(--neon-dim);
+}
+td{
+  padding:0.6rem 1rem;border-top:1px solid #0a1f12;font-size:0.85rem;
+  font-family:var(--font);
+}
+tr{transition:background 0.15s}
+tr:hover td{background:#0a1f12}
+
+.severity{
+  font-family:var(--mono);font-weight:700;text-transform:uppercase;
+  font-size:0.7rem;padding:0.2rem 0.6rem;display:inline-block;
+  letter-spacing:0.1em;border:1px solid;
+}
+.severity.critical{color:var(--critical);border-color:var(--critical);background:#ff004015;box-shadow:0 0 8px #ff004022}
+.severity.high{color:var(--high);border-color:var(--high);background:#ff660015;box-shadow:0 0 8px #ff660022}
+.severity.medium{color:var(--medium);border-color:var(--medium);background:#ffaa0015}
+.severity.low{color:var(--low);border-color:var(--low);background:#00aaff15}
+.severity.info{color:var(--text-muted);border-color:var(--border);background:#ffffff08}
+
+.match{font-family:var(--mono);font-size:0.75rem;color:var(--text-dim);max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.context-toggle{
+  cursor:pointer;color:var(--neon-dim);font-family:var(--mono);font-size:0.7rem;
+  letter-spacing:0.05em;transition:color 0.2s;
+}
+.context-toggle:hover{color:var(--neon)}
+.context-toggle::before{content:'[';color:var(--text-muted)}
+.context-toggle::after{content:']';color:var(--text-muted)}
+.context-block{
+  display:none;margin-top:0.5rem;padding:0.75rem;background:#030a06;
+  border:1px solid var(--border);border-left:2px solid var(--neon-dim);
+  font-family:var(--mono);font-size:0.75rem;white-space:pre-wrap;
+  overflow-x:auto;max-height:200px;color:var(--text-muted);
+}
+
+.module-bar{display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap}
+.module-tag{
+  padding:0.25rem 0.75rem;font-family:var(--mono);font-size:0.75rem;
+  background:transparent;border:1px solid var(--border);color:var(--text-muted);
+  cursor:pointer;transition:all 0.2s;letter-spacing:0.05em;text-transform:uppercase;
+}
+.module-tag:hover{border-color:var(--neon-dim);color:var(--text)}
+.module-tag.active{border-color:var(--neon);color:var(--neon);box-shadow:0 0 10px #00ff4122}
+
+.meta-grid{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:0.3rem 2rem;
+}
+.meta-item{
+  display:flex;justify-content:space-between;gap:1rem;padding:0.4rem 0;
+  border-bottom:1px solid #0a1f12;font-size:0.85rem;
+}
+.meta-item .key{color:var(--text-muted);font-family:var(--mono);font-size:0.75rem;text-transform:uppercase;letter-spacing:0.1em;white-space:nowrap;flex-shrink:0}
+.meta-item span:last-child{color:var(--text-bright);font-family:var(--mono);font-size:0.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+
+.ai-badge{
+  background:var(--neon-dim);color:var(--bg);font-family:var(--mono);
+  font-size:0.6rem;font-weight:700;padding:0.1rem 0.4rem;
+  letter-spacing:0.1em;margin-left:0.3rem;vertical-align:middle;
+}
+
+.footer{
+  text-align:center;color:var(--text-dim);margin-top:3rem;
+  padding-top:1rem;border-top:1px solid var(--border);
+  font-family:var(--mono);font-size:0.75rem;letter-spacing:0.1em;
+}
+.footer::before{
+  content:'';display:block;width:40px;height:1px;background:var(--neon-dim);
+  margin:0 auto 1rem;box-shadow:0 0 8px var(--neon-glow);
+}
+
+.empty{
+  text-align:center;padding:4rem;color:var(--neon);
+  font-family:var(--display);font-size:1.1rem;font-weight:600;
+  letter-spacing:0.2em;text-transform:uppercase;
+  text-shadow:0 0 20px var(--neon-glow);
+}
+
+.terminal-line{
+  font-family:var(--mono);font-size:0.7rem;color:var(--text-dim);
+  margin:0.5rem 0;letter-spacing:0.05em;
+}
+.terminal-line::before{content:'$ ';color:var(--neon-dim)}
+
+@media(max-width:768px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .score-section{flex-direction:column;gap:1.5rem}
+  .header h1{font-size:1.2rem;letter-spacing:0.15em}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>GitSpy</h1>
+  <div class="repo-name">{{ result.repo.owner }}/{{ result.repo.name }}</div>
+
+  <div class="score-section">
+    <div class="score-ring">
+      <svg width="140" height="140" viewBox="0 0 140 140">
+        <circle class="ring-bg" cx="70" cy="70" r="60"/>
+        <circle class="ring-fill" cx="70" cy="70" r="60"
+                stroke="{{ score_color }}" stroke-dasharray="{{ score_dash }} {{ score_gap }}"
+                stroke-linecap="round" style="filter:drop-shadow(0 0 6px {{ score_color }})"/>
+      </svg>
+      <div class="score-text">{{ result.trust_score }}</div>
+      <div class="score-label">trust</div>
+    </div>
+    <div class="grade-badge grade-{{ grade_class }}">{{ result.grade.value }}</div>
+  </div>
+
+  <div class="score-bar">
+    <div class="score-bar-fill" style="width:{{ result.trust_score }}%;background:{{ score_color }};--fill-width:{{ result.trust_score }}%"></div>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat-card critical">
+    <div class="number">{{ counts.critical }}</div>
+    <div class="label">Critical</div>
+  </div>
+  <div class="stat-card high">
+    <div class="number">{{ counts.high }}</div>
+    <div class="label">High</div>
+  </div>
+  <div class="stat-card medium">
+    <div class="number">{{ counts.medium }}</div>
+    <div class="label">Medium</div>
+  </div>
+  <div class="stat-card low">
+    <div class="number">{{ counts.low }}</div>
+    <div class="label">Low / Info</div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>Target</h2>
+  <div class="meta-grid">
+    <div class="meta-item"><span class="key">url</span><span>{{ result.repo.url }}</span></div>
+    <div class="meta-item"><span class="key">branch</span><span>{{ result.repo.default_branch }}</span></div>
+    <div class="meta-item"><span class="key">contributors</span><span>{{ result.repo.contributors_count }}</span></div>
+    <div class="meta-item"><span class="key">commits</span><span>{{ result.scanned_commits }}</span></div>
+    <div class="meta-item"><span class="key">duration</span><span>{{ "%.1f"|format(result.scan_duration_seconds) }}s</span></div>
+    <div class="meta-item"><span class="key">security.md</span><span>{{ "YES" if result.repo.has_security_md else "NO" }}</span></div>
+    <div class="meta-item"><span class="key">codeowners</span><span>{{ "YES" if result.repo.has_codeowners else "NO" }}</span></div>
+    <div class="meta-item"><span class="key">ci/cd</span><span>{{ "YES" if result.repo.has_ci else "NO" }}</span></div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>Modules</h2>
+  <table>
+    <thead><tr><th>Module</th><th>Findings</th><th>Duration</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for m in result.modules %}
+    <tr>
+      <td style="font-family:var(--mono);color:var(--neon-dim)">{{ m.module_name }}</td>
+      <td style="font-family:var(--display);font-weight:700">{{ m.findings|length }}</td>
+      <td style="font-family:var(--mono);color:var(--text-muted)">{{ "%.2f"|format(m.duration_seconds) }}s</td>
+      <td>{% if m.error %}<span style="color:var(--critical)">FAIL</span>{% else %}<span style="color:var(--neon)">OK</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if findings %}
+<div class="section">
+  <h2>Findings &mdash; {{ findings|length }}</h2>
+
+  <div class="module-bar">
+    <span class="module-tag active" onclick="filterModule('all')">all</span>
+    {% for m in modules_with_findings %}
+    <span class="module-tag" onclick="filterModule('{{ m }}')">{{ m }}</span>
+    {% endfor %}
+  </div>
+
+  <table id="findings-table">
+    <thead>
+      <tr>
+        <th>Sev</th>
+        <th>Type</th>
+        <th>Title</th>
+        <th>File</th>
+        <th>Ln</th>
+        <th>Commit</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for f in findings %}
+    <tr class="finding-row" data-module="{{ f.finding_type.value }}">
+      <td>
+        <span class="severity {{ (f.ai_severity or f.severity).value }}">{{ (f.ai_severity or f.severity).value }}</span>
+        {% if f.ai_severity %}<span class="ai-badge">AI</span>{% endif %}
+      </td>
+      <td style="font-family:var(--mono);font-size:0.75rem;color:var(--text-muted)">{{ f.finding_type.value }}</td>
+      <td>
+        <span style="color:var(--text-bright)">{{ f.title }}</span>
+        {% if f.ai_explanation %}<br><small style="color:var(--text-dim)">{{ f.ai_explanation }}</small>{% endif %}
+        {% if f.context %}<br><span class="context-toggle" onclick="toggleContext(this)"> ctx </span>
+        <div class="context-block">{{ f.context|e }}</div>{% endif %}
+      </td>
+      <td class="match">{{ f.file_path }}</td>
+      <td style="font-family:var(--mono);color:var(--text-muted)">{{ f.line or "-" }}</td>
+      <td style="font-family:var(--mono);font-size:0.75rem;color:var(--neon-dim)">{{ f.commit_hash or "-" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="empty">// no threats detected</div>
+{% endif %}
+
+<div class="footer">
+  GitSpy v{{ result.gitspy_version }} // {{ generated_at }}
+</div>
+
+<script>
+function toggleContext(el){
+  const block=el.nextElementSibling;
+  if(block.style.display==='block'){block.style.display='none';el.textContent=' ctx '}
+  else{block.style.display='block';el.textContent=' hide '}
+}
+function filterModule(mod){
+  document.querySelectorAll('.module-tag').forEach(t=>t.classList.remove('active'));
+  event.target.classList.add('active');
+  document.querySelectorAll('.finding-row').forEach(r=>{
+    r.style.display=(mod==='all'||r.dataset.module===mod)?'':'none'
+  })
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  document.querySelectorAll('.stat-card .number').forEach(el=>{
+    const n=parseInt(el.textContent);el.textContent='0';
+    let c=0;const step=Math.max(1,Math.floor(n/30));
+    const t=setInterval(()=>{c=Math.min(c+step,n);el.textContent=c;if(c>=n)clearInterval(t)},30);
+  });
+});
+</script>
+</body>
+</html>
